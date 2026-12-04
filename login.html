@@ -282,6 +282,20 @@ nav ul li a:hover{
     gap:25px;
 }
 
+@media(min-width:1100px){
+    .feature-grid{
+        grid-template-columns:repeat(4,minmax(0,1fr));
+    }
+
+    .feature-box:nth-child(5){
+        grid-column:2;
+    }
+
+    .feature-box:nth-child(6){
+        grid-column:3;
+    }
+}
+
 .feature-box{
     background:white;
     border-radius:20px;
