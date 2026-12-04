@@ -2798,6 +2798,10 @@ onchange="loadSubjectsForTeacherAssign()">
         <p id="accountArchiveStatus" role="status" aria-live="polite" style="margin-bottom:16px;color:#475569;font-size:14px;">
             Select Account Archive to load archived accounts.
         </p>
+        <div class="dashboard-search-field">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="accountArchiveSearch" type="search" placeholder="Search account ID, name, or type..." aria-label="Search archived accounts" oninput="filterAdminDashboardRows('accountArchiveTable','accountArchiveSearch')">
+        </div>
         <div class="table-responsive">
             <table>
                 <thead>
@@ -8344,7 +8348,8 @@ async function loadUnassignedStudentChoices() {
         students = roster.students.filter(student => student.section_id === null || student.section_id === undefined);
     } else {
         const { data, error } = await supabaseClient.from('students').select(`
-            student_id, student_number, first_name, middle_initial, last_name, gender, section_id, graduated_at
+            student_id, student_number, first_name, middle_initial, last_name, gender, section_id, graduated_at,
+            users!students_user_id_fkey(onboarding_required)
         `).is('section_id', null).order('last_name');
         if (error) throw error;
         students = data || [];
@@ -8425,8 +8430,14 @@ async function loadUnassignedStudentChoices() {
                 pendingCreate: true
             });
         });
+    students = students.filter(student => {
+        const hasStudentName = Boolean(String(student.first_name || '').trim())
+            && Boolean(String(student.last_name || '').trim());
+        const onboardingRequired = student.onboardingRequired ?? student.users?.onboarding_required;
+        return !student.pendingCreate && hasStudentName && onboardingRequired !== true;
+    });
     if (!students.length) {
-        table.innerHTML = '<tr><td colspan="3">No unassigned students available</td></tr>';
+        table.innerHTML = '<tr><td colspan="3">No unassigned students with completed profiles available</td></tr>';
         return;
     }
     table.innerHTML = renderStudentChoiceGroups(students, 'bulk-unassigned-student', 'updateBulkAssignStudentCount()');
@@ -9288,6 +9299,7 @@ async function loadAccountArchive() {
                 entry.archived_at ? new Date(entry.archived_at).toLocaleString() : 'Not recorded',
                 entry.archived_by_email || 'Not recorded'
             ];
+            row.dataset.search = values.map(value => String(value || '')).join(' ').toLowerCase();
             values.forEach(value => {
                 const cell = document.createElement('td');
                 cell.textContent = String(value || 'Not recorded');
@@ -9303,6 +9315,7 @@ async function loadAccountArchive() {
             row.appendChild(actionCell);
             table.appendChild(row);
         });
+        filterAdminDashboardRows('accountArchiveTable', 'accountArchiveSearch');
         status.textContent = `${entries.length} archived account(s) available.`;
     } catch (error) {
         table.innerHTML = '<tr><td colspan="6">Unable to load archived accounts.</td></tr>';
@@ -10036,7 +10049,8 @@ function filterAdminDashboardRows(tableId, searchId) {
             const cell = emptyRow.insertCell();
             cell.colSpan = tableId === 'adminCreatedAccountsTable' ? 8
                 : tableId === 'adminDeletionTable' ? 4
-                    : tableId === 'adminPasswordResetTable' ? 6 : 5;
+                    : tableId === 'adminPasswordResetTable' ? 6
+                        : tableId === 'accountArchiveTable' ? 6 : 5;
             cell.textContent = 'No matching records';
         }
         emptyRow.hidden = false;
