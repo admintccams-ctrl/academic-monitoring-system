@@ -2161,8 +2161,8 @@ onchange="loadSubjectsForTeacherAssign()">
     <input
     type="text"
     id="studentSearchInput"
-    placeholder="Search student name..."
-    onkeyup="filterStudentsTable()"
+    placeholder="Search student name or ID..."
+    oninput="filterStudentsTable()"
     style="
         width:100%;
         max-width:400px;
@@ -11786,7 +11786,7 @@ function filterStudentsTable() {
         );
 
     const filter =
-        input.value.toLowerCase();
+        input.value.trim().toLowerCase();
 
     const table =
         document.getElementById(
@@ -11798,19 +11798,20 @@ function filterStudentsTable() {
 
     for (let i = 0; i < rows.length; i++) {
 
-        const fullnameCell =
-            rows[i].getElementsByTagName('td')[1];
+        const cells =
+            rows[i].getElementsByTagName('td');
 
-        if (!fullnameCell) continue;
+        if (cells.length < 2) continue;
 
+        const studentNumber =
+            cells[0].textContent || cells[0].innerText || '';
         const fullname =
-            fullnameCell.textContent ||
-            fullnameCell.innerText;
+            cells[1].textContent ||
+            cells[1].innerText || '';
 
         if (
-            fullname
-            .toLowerCase()
-            .includes(filter)
+            studentNumber.toLowerCase().includes(filter)
+            || fullname.toLowerCase().includes(filter)
         ) {
 
             rows[i].style.display = '';

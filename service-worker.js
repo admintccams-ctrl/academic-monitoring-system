@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-student-shell-v184';
+const CACHE_NAME = 'ams-student-shell-v185';
 const APP_FILES = [
     './student_dashboard.html',
     './student_subjects.html',
