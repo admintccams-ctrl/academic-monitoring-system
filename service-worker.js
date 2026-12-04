@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-student-shell-v185';
+const CACHE_NAME = 'ams-student-shell-v186';
 const APP_FILES = [
     './student_dashboard.html',
     './student_subjects.html',
@@ -28,6 +28,7 @@ const APP_FILES = [
 ];
 const EXTERNAL_ASSETS = [
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css'
 ];
 const CACHEABLE_CDN_HOSTS = new Set(['cdn.jsdelivr.net', 'cdnjs.cloudflare.com']);

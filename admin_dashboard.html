@@ -2226,7 +2226,7 @@ onchange="loadSubjectsForTeacherAssign()">
                 <h3>Bulk Student Account Downloads</h3>
                 <button class="btn reject-btn" type="button" onclick="clearAdminBulkAccountBatches('student')">Clear student downloads</button>
             </div>
-            <p>Downloads become available after every account in a batch has synced or been marked failed. Clearing removes only completed batch-download entries here; account records and credentials in Accounts Created on This Device remain. Delete files already downloaded from your Downloads folder separately.</p>
+            <p>Downloads become available after every account in a batch has synced or been marked failed. Clearing removes only completed batch-download entries here; account records and credentials in Accounts Created on This Device remain. Delete downloaded Excel files from your Downloads folder separately.</p>
             <div class="table-responsive">
                 <table>
                     <thead><tr><th>IDs</th><th>Created</th><th>Status</th><th>Download</th></tr></thead>
@@ -2499,7 +2499,7 @@ onchange="loadSubjectsForTeacherAssign()">
                 <h3>Bulk Teacher Account Downloads</h3>
                 <button class="btn reject-btn" type="button" onclick="clearAdminBulkAccountBatches('teacher')">Clear teacher downloads</button>
             </div>
-            <p>Downloads become available after every account in a batch has synced or been marked failed. Clearing removes only completed batch-download entries here; account records and credentials in Accounts Created on This Device remain. Delete files already downloaded from your Downloads folder separately.</p>
+            <p>Downloads become available after every account in a batch has synced or been marked failed. Clearing removes only completed batch-download entries here; account records and credentials in Accounts Created on This Device remain. Delete downloaded Excel files from your Downloads folder separately.</p>
             <div class="table-responsive">
                 <table>
                     <thead><tr><th>IDs</th><th>Created</th><th>Status</th><th>Download</th></tr></thead>
@@ -2545,7 +2545,7 @@ onchange="loadSubjectsForTeacherAssign()">
             <input id="bulkAccountRole" type="hidden" value="">
             <label for="bulkAccountIds">Account IDs</label>
             <textarea id="bulkAccountIds" rows="8" placeholder="Enter one ID per line, or separate IDs with commas" style="width:100%;margin:8px 0;padding:12px;border:1px solid #dbe4f0;border-radius:8px;resize:vertical;"></textarea>
-            <p>Offline batches are saved on this device. Temporary passwords will be available in a CSV download after sync. Duplicate IDs in this list are ignored.</p>
+            <p>Offline batches are saved on this device. Temporary passwords will be available in an Excel download after sync. Duplicate IDs in this list are ignored.</p>
             <p id="bulkAccountCreateProgress" role="status" aria-live="polite"></p>
             <p id="bulkAccountCreateError" class="danger-text" role="alert"></p>
             <button id="bulkAccountCreateButton" class="btn" type="button" onclick="createBulkAdminAccounts()">Create Accounts</button>
@@ -3032,6 +3032,7 @@ onchange="loadSubjectsForTeacherAssign()">
       
     </script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="portal-offline.js?v=197"></script>
     <script>
 
@@ -9430,7 +9431,7 @@ function renderAdminBulkAccountBatches(accountData, batches) {
             button.type = 'button';
             button.className = 'btn';
             if (ready) {
-                button.textContent = 'Download CSV';
+                button.textContent = 'Download Excel';
                 button.addEventListener('click', () => downloadAdminBulkAccountBatch(batch.batchId));
             } else if (resumableCount && !queuedCount && !attentionCount) {
                 button.textContent = 'Resume';
@@ -9896,7 +9897,7 @@ async function createBulkAdminAccounts() {
         const duplicateCount = ids.length - uniqueIds.length;
         const managementSection = role === 'student' ? 'Manage Students' : 'Manage Teachers';
         const resultMessage = navigator.onLine
-            ? `Processed ${uniqueIds.length} ${role} account request(s). Download the batch CSV from ${managementSection} when it is ready.${duplicateCount ? ` Ignored ${duplicateCount} duplicate ID(s).` : ''}`
+            ? `Processed ${uniqueIds.length} ${role} account request(s). Download the batch Excel file from ${managementSection} when it is ready.${duplicateCount ? ` Ignored ${duplicateCount} duplicate ID(s).` : ''}`
             : `Saved ${uniqueIds.length} ${role} account request(s) on this device. Their temporary passwords will be available after sync.${duplicateCount ? ` Ignored ${duplicateCount} duplicate ID(s).` : ''}`;
         showAlert('success', navigator.onLine ? 'Bulk Account Requests Processed' : 'Bulk Accounts Saved Offline', resultMessage);
     } catch (error) {
@@ -9944,7 +9945,7 @@ async function downloadAdminBulkAccountBatch(batchId) {
                 && !['created', 'failed', 'credentials-cleared', 'account-removed'].includes(account.status));
         });
         if (unresolved) {
-            throw new Error('Wait for every account in this batch to sync before downloading its CSV.');
+            throw new Error('Wait for every account in this batch to sync before downloading its Excel file.');
         }
 
         const rows = [
@@ -9968,23 +9969,21 @@ async function downloadAdminBulkAccountBatch(batchId) {
                 ];
             })
         ];
-        const csvEscape = value => {
-            let text = String(value ?? '');
-            if (/^[=+\-@]/.test(text)) text = `'${text}`;
-            return `"${text.replace(/"/g, '""')}"`;
-        };
-        const csv = `\uFEFF${rows.map(row => row.map(csvEscape).join(',')).join('\r\n')}`;
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `ams-${batch.role}-credentials-${batch.createdAt.slice(0, 10)}.csv`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (!window.XLSX) {
+            throw new Error('The Excel export library is unavailable. Connect to the internet, reload the dashboard, and try again.');
+        }
+        const worksheet = window.XLSX.utils.aoa_to_sheet(rows);
+        worksheet['!cols'] = [{ wch: 16 }, { wch: 22 }, { wch: 28 }, { wch: 58 }];
+        worksheet['!autofilter'] = { ref: `A1:D${rows.length}` };
+        const workbook = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(workbook, worksheet, 'Account Credentials');
+        window.XLSX.writeFile(
+            workbook,
+            `ams-${batch.role}-credentials-${batch.createdAt.slice(0, 10)}.xlsx`,
+            { compression: true }
+        );
     } catch (error) {
-        showAlert('error', 'Could Not Download Bulk Credentials', error.message || 'Unable to create the CSV file.');
+        showAlert('error', 'Could Not Download Bulk Credentials', error.message || 'Unable to create the Excel file.');
     }
 }
 
@@ -10312,7 +10311,7 @@ async function clearAdminBulkAccountBatches(role) {
     const accountType = role === 'student' ? 'student' : 'teacher';
     showConfirmModal(
         `Clear ${accountType} Downloads`,
-        `Remove completed ${accountType} batch-download entries from this device? Account records and saved credentials in Accounts Created on This Device will remain. Batches that still need syncing or resuming will be kept. Already downloaded CSV files must be deleted from your Downloads folder separately.`,
+        `Remove completed ${accountType} batch-download entries from this device? Account records and saved credentials in Accounts Created on This Device will remain. Batches that still need syncing or resuming will be kept. Already downloaded Excel files must be deleted from your Downloads folder separately.`,
         async () => {
             try {
                 const result = await window.clearStoredAdminBulkAccountBatches(supabaseClient, role);
